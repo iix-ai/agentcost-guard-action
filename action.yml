@@ -1,0 +1,44 @@
+name: 'AgentCost Guard — AI Secret Leak & Budget CI Gate'
+description: 'Zero-dependency CI gate blocking leaked LLM/cloud API keys and simulating GPT-6.3 Astra & Claude overnight burn.'
+author: 'iix-ai'
+branding:
+  icon: 'shield'
+  color: 'green'
+inputs:
+  path:
+    description: 'Directory to scan for exposed API secrets and credentials'
+    required: false
+    default: '.'
+  fail-on-secrets:
+    description: 'Fail the workflow step if any exposed API keys or database credentials are detected (true/false)'
+    required: false
+    default: 'true'
+  model:
+    description: 'Target LLM model for overnight autonomous burn simulation (gpt-6.3-astra, claude-opus-4-1, claude-sonnet-4-5, gemini-2.5-pro, deepseek-v4-pro)'
+    required: false
+    default: 'claude-opus-4-1'
+  max-usd-cap:
+    description: 'Hard daily USD budget cap to evaluate against a 24h runaway agent loop'
+    required: false
+    default: '25'
+outputs:
+  secrets-found:
+    description: 'Total number of potential secret leaks detected'
+    value: ${{ steps.scan.outputs.secrets_found }}
+  runaway-usd:
+    description: 'Simulated 24h runaway spend in USD without a circuit breaker'
+    value: ${{ steps.scan.outputs.runaway_usd }}
+  saved-usd:
+    description: 'Estimated USD saved by enforcing max-usd-cap'
+    value: ${{ steps.scan.outputs.saved_usd }}
+runs:
+  using: 'composite'
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        ACG_SCAN_PATH: ${{ inputs.path }}
+        ACG_FAIL_ON_SECRETS: ${{ inputs.fail-on-secrets }}
+        ACG_MODEL: ${{ inputs.model }}
+        ACG_MAX_USD: ${{ inputs.max-usd-cap }}
+      run: python3 "${{ github.action_path }}/scan.py"
